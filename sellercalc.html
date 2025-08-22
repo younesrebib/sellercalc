@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SellerCalc – Browser App</title>
+<style>
+  :root{--bg:#f6f7fb;--card:#fff;--text:#111827;--muted:#6b7280;--accent:#16a34a;--border:#e5e7eb;}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell}
+  .container{max-width:720px;margin:0 auto;padding:16px 16px 96px}
+  .topbar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.8);backdrop-filter:blur(6px);border-bottom:1px solid var(--border)}
+  .row{display:flex;gap:12px;align-items:center}
+  .between{display:flex;justify-content:space-between;align-items:center}
+  .grid{display:grid;gap:12px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .pad{padding:14px}
+  .btn{padding:10px 12px;border:1px solid var(--border);background:#fff;border-radius:12px;cursor:pointer}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+  .btn.dark{background:#111827;color:#fff;border-color:#111827}
+  .btn.block{width:100%}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  input,select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:#fff}
+  label{font-size:12px;color:var(--muted)}
+  h1{font-size:18px;margin:0} h2{font-size:16px;margin:0}
+  .muted{color:var(--muted)} .small{font-size:12px}
+  .pill{display:inline-flex;align-items:center;justify-content:center;height:32px;width:32px;border-radius:12px;background:#111827;color:#fff;font-weight:700}
+  .list{display:grid;gap:8px}
+  img.thumb{height:48px;width:48px;object-fit:cover;border-radius:10px;border:1px solid var(--border)}
+  .fixedbar{position:fixed;left:0;right:0;bottom:12px;margin:0 auto;max-width:720px;padding:0 16px}
+  .hidden{display:none}
+  .video{width:100%;border-radius:12px;border:1px solid var(--border)}
+  .tag{display:inline-block;padding:2px 8px;border:1px solid var(--border);border-radius:999px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="container between" style="padding:10px 16px;">
+      <div class="row">
+        <div class="pill">SC</div>
+        <h1>SellerCalc</h1>
+      </div>
+      <div class="row">
+        <button class="btn" id="btnHistory">History</button>
+        <button class="btn" id="btnDashboard">Dashboard</button>
+      </div>
+    </div>
+  </div>
+
+  <main id="screen-dashboard" class="container">
+    <div class="grid g2">
+      <div class="card pad">
+        <div class="small muted">Total Worth</div>
+        <div id="totalWorth" style="font-weight:700;font-size:22px">0</div>
+        <div class="small muted">Sum of current sell prices</div>
+      </div>
+      <div class="card pad">
+        <div class="small muted">Profit to Date</div>
+        <div id="totalProfit" style="font-weight:700;font-size:22px">0</div>
+        <div class="small muted">From saved sessions</div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <input id="search" placeholder="Search by name or barcode" />
+      <button class="btn" id="btnFilter">Filter</button>
+    </div>
+
+    <div class="between" style="margin-top:14px">
+      <h2>Products</h2>
+      <div class="row">
+        <button class="btn dark" id="btnAdd">Add Product</button>
+      </div>
+    </div>
+
+    <div id="productList" class="list" style="margin-top:10px"></div>
+
+    <div class="fixedbar">
+      <button class="btn primary block" id="btnNewCalc">New Calculation</button>
+    </div>
+  </main>
+
+  <!-- Wizard -->
+  <section id="screen-wizard" class="container hidden">
+    <div class="small muted" id="wizCounter">Product 0 of 0</div>
+
+    <div class="card pad row">
+      <img id="wizPhoto" class="thumb" alt="photo" />
+      <div style="flex:1">
+        <div id="wizName" style="font-weight:600"></div>
+        <div class="small muted">Barcode: <span id="wizBarcode"></span></div>
+        <div class="small muted">Started: <span id="wizStarted"></span></div>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:12px">
+      <label>Selling Price (default last: <span id="wizDefaultPrice"></span>)</label>
+      <input type="number" id="wizPrice" />
+      <label>Quantity sold (this session)</label>
+      <input type="number" id="wizQty" />
+    </div>
+
+    <div class="small" style="margin-top:10px">Profit preview: <b id="wizProfit">0</b></div>
+
+    <div class="fixedbar">
+      <div class="row">
+        <button class="btn" id="wizSkip">Skip</button>
+        <button class="btn dark" id="wizSaveNext">Save & Next</button>
+      </div>
+      <div id="wizAddNewBlock" class="card pad hidden" style="margin-top:10px">
+        <div style="font-weight:600">Finished existing products</div>
+        <div class="small muted" style="margin-top:4px">Do you want to add new products not in the list?</div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="wizYesAddNew">Yes, add new</button>
+          <button class="btn primary" id="wizFinish">No, finish</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Add/Edit Product -->
+  <section id="screen-form" class="container hidden">
+    <div class="card pad">
+      <div style="font-weight:600" id="formTitle">Add New Product</div>
+      <div class="grid" style="margin-top:10px">
+        <div class="row">
+          <input id="formBarcode" placeholder="Scan or enter barcode" />
+          <button class="btn dark" id="btnScan">Scan</button>
+        </div>
+        <input id="formName" placeholder="Product name" />
+        <div class="grid g2">
+          <input type="number" id="formBuy" placeholder="Buying price" />
+          <input type="number" id="formSell" placeholder="Selling price" />
+        </div>
+        <div class="grid g2" style="align-items:center">
+          <label>Start selling time</label>
+          <input type="datetime-local" id="formStarted" />
+        </div>
+        <div class="grid">
+          <label>Photo</label>
+          <input type="file" accept="image/*" id="formPhotoInput" />
+          <img id="formPhotoPreview" class="thumb" alt="preview" />
+        </div>
+      </div>
+    </div>
+
+    <div class="fixedbar row">
+      <button class="btn" id="formCancel">Cancel</button>
+      <button class="btn primary" id="formSave">Save Product</button>
+      <button class="btn" id="formDelete" style="display:none;background:#ef4444;color:#fff;border-color:#ef4444">Delete</button>
+    </div>
+
+    <!-- Camera panel for BarcodeDetector (if supported) -->
+    <div id="scanPanel" class="card pad hidden" style="margin-top:12px">
+      <div class="between">
+        <div>
+          <div style="font-weight:600">Barcode Scanner</div>
+          <div class="small muted">Using built‑in browser API</div>
+        </div>
+        <span class="tag" id="scanStatus">idle</span>
+      </div>
+      <video id="video" class="video" playsinline muted></video>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="btnScanStop">Stop</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Summary / History -->
+  <section id="screen-summary" class="container hidden">
+    <div class="card pad">
+      <div class="small muted">Session</div>
+      <div id="sumRange" style="font-weight:600"></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="card pad"><div class="small muted">Revenue</div><div id="sumRevenue" style="font-weight:700;font-size:20px"></div></div>
+      <div class="card pad"><div class="small muted">Cost</div><div id="sumCost" style="font-weight:700;font-size:20px"></div></div>
+      <div class="card pad" style="grid-column:1/-1"><div class="small muted">Profit</div><div id="sumProfit" style="font-weight:700;font-size:22px"></div></div>
+    </div>
+    <div class="card pad" style="margin-top:12px">
+      <div style="font-weight:600">Items</div>
+      <div id="sumItems" class="list" style="margin-top:8px"></div>
+    </div>
+    <div class="fixedbar row">
+      <button class="btn" id="sumBack">Back to Dashboard</button>
+      <button class="btn dark" id="sumHistory">View History</button>
+      <button class="btn" id="btnExport">Export CSV</button>
+    </div>
+  </section>
+
+  <section id="screen-history" class="container hidden">
+    <div class="between">
+      <h2>History</h2>
+      <button class="btn" id="histClose">Close</button>
+    </div>
+    <div id="histList" class="list" style="margin-top:10px"></div>
+  </section>
+
+<script>
+(function(){
+  // ---------------- Currency helpers ----------------
+  function fmtMAD(n){
+    try { return new Intl.NumberFormat('fr-MA',{style:'currency',currency:'MAD'}).format(Number(n)||0); }
+    catch(e){ const v=(Number(n)||0).toFixed(2); return v+' MAD'; }
+  }
+  const fmtDate=(d)=> new Date(d).toLocaleString();
+  const uid=()=> Math.random().toString(36).slice(2,9);
+
+  // ---------------- Storage ----------------
+  const store={
+    read(key,def){ try{ return JSON.parse(localStorage.getItem(key)||JSON.stringify(def)); }catch(e){ return def; } },
+    write(key,val){ localStorage.setItem(key, JSON.stringify(val)); }
+  };
+  let products = store.read('sc_products', []);
+  let history = store.read('sc_history', []);
+
+  // Seed demo if empty
+  if(products.length===0){
+    products=[
+      {id:uid(),name:'Milk 1L',barcode:'6111234567890',buyPrice:8,sellPrice:10,startedAt:new Date(Date.now()-14*864e5).toISOString(),photo:''},
+      {id:uid(),name:'Rice 5kg',barcode:'6110987654321',buyPrice:65,sellPrice:79,startedAt:new Date(Date.now()-30*864e5).toISOString(),photo:''},
+      {id:uid(),name:'Cola 330ml',barcode:'6112223334445',buyPrice:3,sellPrice:5,startedAt:new Date(Date.now()-5*864e5).toISOString(),photo:''},
+    ];
+    store.write('sc_products', products);
+  }
+
+  // ---------------- Navigation helpers ----------------
+  const screens=['dashboard','wizard','form','summary','history'];
+  function go(name){
+    screens.forEach(s=>document.getElementById('screen-'+s).classList.add('hidden'));
+    document.getElementById('screen-'+name).classList.remove('hidden');
+    if(name==='dashboard') renderDashboard();
+    if(name==='history') renderHistory();
+  }
+
+  // ---------------- Dashboard ----------------
+  const elList = document.getElementById('productList');
+  const elTotalWorth = document.getElementById('totalWorth');
+  const elTotalProfit = document.getElementById('totalProfit');
+  const elSearch = document.getElementById('search');
+
+  function calcTotals(){
+    const totalWorth = products.reduce((a,p)=> a + (Number(p.sellPrice)||0), 0);
+    const totalProfitAllTime = history.reduce((acc,h)=> acc + h.items.reduce((a,i)=> a + (i.price - i.buyPrice) * i.qty, 0), 0);
+    return { totalWorth, totalProfitAllTime };
+  }
+
+  function renderDashboard(){
+    const { totalWorth, totalProfitAllTime } = calcTotals();
+    elTotalWorth.textContent = fmtMAD(totalWorth);
+    elTotalProfit.textContent = fmtMAD(totalProfitAllTime);
+
+    const q = (elSearch.value||'').toLowerCase();
+    const filtered = products.filter(p=> (p.name||'').toLowerCase().includes(q) || (p.barcode||'').includes(q) );
+
+    elList.innerHTML='';
+    filtered.forEach(p=>{
+      const row=document.createElement('div');
+      row.className='card pad row';
+      row.innerHTML=`
+        <img class="thumb" src="${p.photo||'data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'96\' height=\'96\'><rect width=\'100%\' height=\'100%\' fill=\'%23fff\' stroke=\'%23e5e7eb\'/><text x=\'50%\' y=\'50%\' dominant-baseline=\'middle\' text-anchor=\'middle\' fill=\'%236b7280\' font-size=\'10\'>No Photo</text></svg>'}" alt="thumb">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div>
+          <div class="small muted">Barcode: ${p.barcode||'-'}</div>
+          <div class="small muted">Buy ${fmtMAD(p.buyPrice)} · Sell ${fmtMAD(p.sellPrice)}</div>
+        </div>
+        <button class="btn" data-edit="${p.id}">Edit</button>
+      `;
+      row.querySelector('[data-edit]')?.addEventListener('click',()=> openForm(p.id));
+      elList.appendChild(row);
+    });
+  }
+
+  document.getElementById('btnDashboard').onclick=()=>go('dashboard');
+  document.getElementById('btnHistory').onclick=()=>go('history');
+  document.getElementById('btnAdd').onclick=()=>openForm();
+  document.getElementById('btnNewCalc').onclick=startWizard;
+  elSearch.oninput=renderDashboard;
+
+  // ---------------- Add/Edit Product Form ----------------
+  const formEls={
+    title: document.getElementById('formTitle'),
+    barcode: document.getElementById('formBarcode'),
+    name: document.getElementById('formName'),
+    buy: document.getElementById('formBuy'),
+    sell: document.getElementById('formSell'),
+    started: document.getElementById('formStarted'),
+    photoInput: document.getElementById('formPhotoInput'),
+    photoPreview: document.getElementById('formPhotoPreview'),
+    delBtn: document.getElementById('formDelete'),
+  };
+  let editingId=null;
+
+  function openForm(id){
+    editingId = id || null;
+    formEls.title.textContent = editingId? 'Edit Product' : 'Add New Product';
+    const p = products.find(x=>x.id===editingId) || {id:uid(),name:'',barcode:'',buyPrice:0,sellPrice:0,startedAt:new Date().toISOString(),photo:''};
+    formEls.barcode.value = p.barcode||'';
+    formEls.name.value = p.name||'';
+    formEls.buy.value = p.buyPrice||0;
+    formEls.sell.value = p.sellPrice||0;
+    formEls.started.value = new Date(p.startedAt).toISOString().slice(0,16);
+    formEls.photoPreview.src = p.photo||'';
+    formEls.delBtn.style.display = editingId? 'inline-block' : 'none';
+    go('form');
+  }
+
+  async function fileToDataURL(file, maxW=256){
+    return new Promise((resolve)=>{
+      const reader=new FileReader();
+      reader.onload=()=>{
+        const img=new Image();
+        img.onload=()=>{
+          const scale=Math.min(1, maxW/img.width);
+          const w=img.width*scale, h=img.height*scale;
+          const can=document.createElement('canvas');
+          can.width=w; can.height=h; const ctx=can.getContext('2d');
+          ctx.drawImage(img,0,0,w,h);
+          resolve(can.toDataURL('image/jpeg',0.8));
+        };
+        img.src=reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  formEls.photoInput.onchange=async(e)=>{
+    const f=e.target.files && e.target.files[0]; if(!f) return;
+    const data=await fileToDataURL(f,320);
+    formEls.photoPreview.src=data;
+    formEls.photoPreview.dataset.dataurl=data;
+  };
+
+  document.getElementById('formCancel').onclick=()=>{ go('dashboard'); };
+  document.getElementById('formSave').onclick=()=>{
+    const p = products.find(x=>x.id===editingId) || {id:editingId||uid()};
+    p.barcode = formEls.barcode.value.trim();
+    p.name = formEls.name.value.trim() || 'Unnamed';
+    p.buyPrice = Number(formEls.buy.value)||0;
+    p.sellPrice = Number(formEls.sell.value)||0;
+    p.startedAt = new Date(formEls.started.value||new Date()).toISOString();
+    p.photo = formEls.photoPreview.dataset.dataurl || p.photo || '';
+
+    const idx = products.findIndex(x=>x.id===p.id);
+    if(idx===-1) products.unshift(p); else products[idx]=p;
+    store.write('sc_products', products);
+
+    // If we came from wizard's add-new path, return there; else dashboard
+    if(window._returnToWizard){ go('wizard'); window._returnToWizard=false; renderWizardCurrent(); }
+    else { go('dashboard'); }
+  };
+
+  document.getElementById('formDelete').onclick=()=>{
+    if(!editingId) return; if(!confirm('Delete this product?')) return;
+    products = products.filter(p=>p.id!==editingId);
+    store.write('sc_products', products);
+    go('dashboard');
+  };
+
+  // ---------------- Barcode scanning (no external libs) ----------------
+  const hasBarcode = 'BarcodeDetector' in window;
+  const barcodeTypes = ['ean_13','ean_8','upc_a','upc_e','code_128','code_39','qr_code'];
+  let detector, stream, raf;
+
+  async function startScan(){
+    if(!hasBarcode){ alert('BarcodeDetector not supported on this browser. Please enter barcode manually.'); return; }
+    try{
+      detector = new BarcodeDetector({formats: barcodeTypes});
+      stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+      const video=document.getElementById('video');
+      video.srcObject=stream; await video.play();
+      document.getElementById('scanPanel').classList.remove('hidden');
+      document.getElementById('scanStatus').textContent='scanning';
+      const tick = async()=>{
+        try{
+          const codes = await detector.detect(video);
+          if(codes && codes[0]){
+            const raw=codes[0].rawValue||'';
+            formEls.barcode.value=raw; document.getElementById('scanStatus').textContent='found: '+raw;
+            stopScan();
+          }
+        }catch(_){/* ignore */}
+        raf = requestAnimationFrame(tick);
+      }; raf=requestAnimationFrame(tick);
+    }catch(err){ alert('Camera error: '+err.message); }
+  }
+  function stopScan(){
+    cancelAnimationFrame(raf);
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); }
+    document.getElementById('scanStatus').textContent='idle';
+    document.getElementById('scanPanel').classList.add('hidden');
+  }
+  document.getElementById('btnScan').onclick=()=>startScan();
+  document.getElementById('btnScanStop').onclick=()=>stopScan();
+
+  // ---------------- Calculation Wizard ----------------
+  let session = null; let wizIndex=0; let askAddNew=false;
+
+  function startWizard(){
+    session = {id:uid(), startedAt:new Date().toISOString(), endedAt:null, items:[]};
+    wizIndex=0; askAddNew=false;
+    go('wizard');
+    renderWizardCurrent();
+  }
+
+  function renderWizardCurrent(){
+    const count=products.length; const counter=document.getElementById('wizCounter');
+    if(wizIndex>=count){
+      document.getElementById('wizAddNewBlock').classList.remove('hidden');
+      counter.textContent = `Finished ${count} of ${count}`;
+      return;
+    }
+    document.getElementById('wizAddNewBlock').classList.add('hidden');
+
+    const p=products[wizIndex];
+    counter.textContent = `Product ${wizIndex+1} of ${count}`;
+    document.getElementById('wizPhoto').src = p.photo||'';
+    document.getElementById('wizName').textContent = p.name;
+    document.getElementById('wizBarcode').textContent = p.barcode||'-';
+    document.getElementById('wizStarted').textContent = fmtDate(p.startedAt);
+    document.getElementById('wizDefaultPrice').textContent = fmtMAD(p.sellPrice);
+
+    const priceEl=document.getElementById('wizPrice');
+    const qtyEl=document.getElementById('wizQty');
+    priceEl.value = Number(p.sellPrice)||0; qtyEl.value = 0;
+
+    function updatePrev(){
+      const profit=(Number(priceEl.value)-Number(p.buyPrice))*(Number(qtyEl.value)||0);
+      document.getElementById('wizProfit').textContent = fmtMAD(profit);
+    }
+    priceEl.oninput=updatePrev; qtyEl.oninput=updatePrev; updatePrev();
+  }
+
+  document.getElementById('wizSkip').onclick=()=>{ wizIndex++; renderWizardCurrent(); };
+  document.getElementById('wizSaveNext').onclick=()=>{
+    const p=products[wizIndex];
+    const price=Number(document.getElementById('wizPrice').value)||0;
+    const qty=Number(document.getElementById('wizQty').value)||0;
+    session.items.push({productId:p.id,name:p.name,price,qty,buyPrice:Number(p.buyPrice)||0,sellPriceOld:Number(p.sellPrice)||0});
+    wizIndex++;
+    if(wizIndex<products.length){ renderWizardCurrent(); }
+    else { document.getElementById('wizAddNewBlock').classList.remove('hidden'); }
+  };
+
+  document.getElementById('wizYesAddNew').onclick=()=>{ window._returnToWizard=true; openForm(); };
+  document.getElementById('wizFinish').onclick=()=>{ finishSession(); };
+
+  function finishSession(){
+    session.endedAt=new Date().toISOString();
+    history.unshift(session);
+    store.write('sc_history', history);
+    renderSummary(session);
+    go('summary');
+  }
+
+  // ---------------- Summary & History ----------------
+  function renderSummary(s){
+    const totals=s.items.reduce((acc,i)=>{acc.rev+=i.price*i.qty; acc.cost+=i.buyPrice*i.qty; return acc;},{rev:0,cost:0});
+    const profit=totals.rev - totals.cost;
+    document.getElementById('sumRange').textContent=`${fmtDate(s.startedAt)} → ${fmtDate(s.endedAt)}`;
+    document.getElementById('sumRevenue').textContent=fmtMAD(totals.rev);
+    document.getElementById('sumCost').textContent=fmtMAD(totals.cost);
+    document.getElementById('sumProfit').textContent=fmtMAD(profit);
+
+    const list=document.getElementById('sumItems'); list.innerHTML='';
+    s.items.forEach(i=>{
+      const row=document.createElement('div'); row.className='row card pad';
+      row.innerHTML=`
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600">${i.name}</div>
+          <div class="small muted">${i.qty} × ${fmtMAD(i.price)} (Buy ${fmtMAD(i.buyPrice)})</div>
+        </div>
+        <div style="font-weight:700">${fmtMAD((i.price-i.buyPrice)*i.qty)}</div>`;
+      list.appendChild(row);
+    });
+  }
+
+  function renderHistory(){
+    const box=document.getElementById('histList'); box.innerHTML='';
+    if(history.length===0){
+      const empty=document.createElement('div'); empty.className='card pad muted small';
+      empty.textContent='No sessions yet. Click “New Calculation” to start.'; box.appendChild(empty); return;
+    }
+    history.forEach(h=>{
+      const revenue=h.items.reduce((a,i)=>a+i.price*i.qty,0);
+      const cost=h.items.reduce((a,i)=>a+i.buyPrice*i.qty,0);
+      const profit=revenue-cost;
+      const card=document.createElement('div'); card.className='card pad';
+      card.innerHTML=`
+        <div style="font-weight:600">${fmtDate(h.startedAt)} → ${fmtDate(h.endedAt)}</div>
+        <div class="small muted" style="margin-top:4px">Items: ${h.items.length}</div>
+        <div class="small" style="margin-top:4px">Profit: <b>${fmtMAD(profit)}</b></div>`;
+      box.appendChild(card);
+    });
+  }
+
+  document.getElementById('sumBack').onclick=()=>go('dashboard');
+  document.getElementById('sumHistory').onclick=()=>go('history');
+  document.getElementById('histClose').onclick=()=>go('dashboard');
+
+  // ---------------- Export CSV ----------------
+  document.getElementById('btnExport').onclick=()=>{
+    if(!history.length){ alert('No sessions to export'); return; }
+    let rows=['session_id,started_at,ended_at,product_id,product_name,price,qty,buy_price,profit'];
+    history.forEach(s=>{
+      s.items.forEach(i=>{
+        const prof=(i.price-i.buyPrice)*i.qty;
+        rows.push([s.id,s.startedAt,s.endedAt,i.productId,JSON.stringify(i.name),i.price,i.qty,i.buyPrice,prof].join(','));
+      });
+    });
+    const blob=new Blob([rows.join('\n')],{type:'text/csv'});
+    const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='sellercalc_history.csv'; a.click(); URL.revokeObjectURL(url);
+  };
+
+  // ---------------- Init ----------------
+  renderDashboard();
+})();
+</script>
+</body>
+</html>
